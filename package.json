@@ -1,5 +1,5 @@
 {
-  "name": "study-pulse-reminder",
+  "name": "PrepDeck-reminder",
   "version": "1.0.0",
   "description": "Lightweight PC Reminders and Study Tracker",
   "main": "main.js",
@@ -12,8 +12,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.studypulse.reminder",
-    "productName": "StudyPulse",
+    "appId": "com.prepdeck.reminder",
+    "productName": "PrepDeck",
     "win": {
       "target": "nsis"
     },
