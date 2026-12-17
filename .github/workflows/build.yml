@@ -1,4 +1,4 @@
-name: Build Windows EXE
+name: Build PrepDeck EXE (Tauri)
 
 on:
   push:
@@ -17,14 +17,38 @@ jobs:
         with:
           node-version: 20
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Arrange Tauri folders and icons
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist, src-tauri/src, src-tauri/icons | Out-Null
+          Copy-Item index.html dist/index.html -Force
+          if (Test-Path tauri.conf.json) { Move-Item tauri.conf.json src-tauri/tauri.conf.json -Force }
+          if (Test-Path Cargo.toml) { Move-Item Cargo.toml src-tauri/Cargo.toml -Force }
+          if (Test-Path build.rs) { Move-Item build.rs src-tauri/build.rs -Force }
+          if (Test-Path lib.rs) { Move-Item lib.rs src-tauri/src/lib.rs -Force }
+          if (Test-Path main.rs) { Move-Item main.rs src-tauri/src/main.rs -Force }
+          python -c "import struct, zlib
+          def png(w,h,c=(37,99,235,255)):
+              ch=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+              r=b''.join(b'\x00'+bytes(c)*w for _ in range(h))
+              return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+ch(b'IDAT',zlib.compress(r))+ch(b'IEND',b'')
+          p32=png(32,32)
+          open('src-tauri/icons/32x32.png','wb').write(p32)
+          open('src-tauri/icons/128x128.png','wb').write(png(128,128))
+          open('src-tauri/icons/128x128@2x.png','wb').write(png(256,256))
+          open('src-tauri/icons/icon.ico','wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',32,32,0,0,1,32,len(p32),22)+p32)"
+
       - name: Install dependencies
         run: npm install
 
-      - name: Build Windows EXE
-        run: npx electron-builder --win nsis --publish never
+      - name: Build Tauri Windows EXE
+        run: npx tauri build --bundles nsis
 
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: StudyPulse-Windows-EXE
-          path: dist/*.exe
+          name: PrepDeck-Windows-EXE-Light
+          path: src-tauri/target/release/bundle/nsis/*.exe
