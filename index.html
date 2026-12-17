@@ -1,0 +1,2197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC Reminders &amp; Study Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --bg-grad-1: #f0f4ff;
+      --bg-grad-2: #e8eefc;
+      --card-bg: #ffffff;
+      --surface-bg: #f8fafc;
+      --surface-muted: #f1f5f9;
+      --text-main: #1e293b;
+      --text-strong: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --input-border: #cbd5e1;
+      --tab-bar-bg: rgba(255, 255, 255, 0.82);
+      --app-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --app-font-size: 16px;
+    }
+
+    body.dark {
+      color-scheme: dark;
+      --bg-grad-1: #0b1120;
+      --bg-grad-2: #111827;
+      --card-bg: #1e293b;
+      --surface-bg: #0f172a;
+      --surface-muted: #334155;
+      --text-main: #e2e8f0;
+      --text-strong: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: #334155;
+      --input-border: #475569;
+      --tab-bar-bg: rgba(30, 41, 59, 0.88);
+    }
+
+    html {
+      font-size: var(--app-font-size);
+    }
+
+    body {
+      font-family: var(--app-font);
+      background: linear-gradient(135deg, var(--bg-grad-1) 0%, var(--bg-grad-2) 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 28px 16px;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      transition: max-width 0.25s ease;
+    }
+
+    .app-shell.wide {
+      max-width: 980px;
+    }
+
+    /* Top Tab Bar */
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      background: var(--tab-bar-bg);
+      backdrop-filter: blur(8px);
+      padding: 6px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--card-bg);
+      color: var(--text-strong);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .app-card {
+      background: var(--card-bg);
+      width: 100%;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      padding: 26px 22px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-strong);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .clock {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .badge {
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .notify-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .notify-btn {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .notify-btn:hover {
+      background: #334155;
+    }
+
+    .notify-btn.enabled {
+      background: #16a34a;
+      cursor: default;
+    }
+
+    /* Alert banner when a reminder fires */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #fef3c7;
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      animation: popIn 0.25s ease-out;
+    }
+
+    .alert-banner.visible {
+      display: flex;
+    }
+
+    @keyframes popIn {
+      from { transform: translateY(-6px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .alert-text {
+      font-size: 0.95rem;
+      font-weight: 600;
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .alert-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .snooze-btn {
+      background: var(--card-bg);
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .snooze-btn:hover {
+      background: #fde68a;
+    }
+
+    .dismiss-btn {
+      background: #f59e0b;
+      color: var(--card-bg);
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dismiss-btn:hover {
+      background: #d97706;
+    }
+
+    /* Reminder Form */
+    .reminder-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 14px;
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .input-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      border: 1.5px solid var(--input-border);
+      border-radius: 10px;
+      outline: none;
+      background: var(--card-bg);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-row input[type="text"]:focus,
+    .time-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .time-input {
+      padding: 10px 10px;
+      font-size: 0.9rem;
+      border: 1.5px solid var(--input-border);
+      border-radius: 10px;
+      outline: none;
+      background: var(--card-bg);
+      color: var(--text-main);
+    }
+
+    .presets-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .preset-btn {
+      padding: 3px 9px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border: 1px solid var(--input-border);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .preset-btn:hover {
+      background: var(--accent-soft);
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    .days-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .day-pills {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .day-pill {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1.5px solid var(--input-border);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .day-pill.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .add-btn {
+      padding: 9px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .add-btn:hover {
+      background: #1d4ed8;
+    }
+
+    .form-error {
+      display: none;
+      font-size: 0.82rem;
+      color: #dc2626;
+    }
+
+    .form-error.visible {
+      display: block;
+    }
+
+    .reminder-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .reminder-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      transition: background 0.2s;
+    }
+
+    .reminder-item.done {
+      background: var(--surface-muted);
+      opacity: 0.7;
+    }
+
+    .reminder-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .reminder-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .reminder-text {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .reminder-schedule {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .reminder-item.done .reminder-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .delete-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.2rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .delete-btn:hover {
+      color: #ef4444;
+      background: #fee2e2;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 24px 12px;
+      border: 1.5px dashed var(--border-color);
+      border-radius: 10px;
+    }
+
+    .shortcut-hint {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    kbd {
+      background: var(--surface-muted);
+      border: 1px solid var(--input-border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
+    /* Study Tracker Styles */
+    .tracker-banner {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .tracker-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #fde047;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .tracker-subtitle {
+      font-size: 0.85rem;
+      color: #ccfbf1;
+      margin-top: 2px;
+    }
+
+    .subject-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .subject-select {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .subject-select option {
+      color: var(--text-strong);
+      background: var(--card-bg);
+    }
+
+    .subject-add-input {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      font-size: 0.84rem;
+      width: 135px;
+      outline: none;
+    }
+
+    .subject-add-input::placeholder {
+      color: #ccfbf1;
+    }
+
+    .subject-add-btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: none;
+      background: #fde047;
+      color: #0f172a;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .subject-add-btn:hover {
+      background: #facc15;
+    }
+
+    .tracker-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-strong);
+      margin-top: 2px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .chart-card {
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .chart-card h3 {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-strong);
+      margin-bottom: 10px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 210px;
+      width: 100%;
+    }
+
+    .chapter-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .chapter-form input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      border: 1.5px solid var(--input-border);
+      border-radius: 10px;
+      background: var(--card-bg);
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .chapter-form input[type="text"]:focus {
+      border-color: #0d9488;
+    }
+
+    .tracker-add-btn {
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .tracker-add-btn:hover {
+      background: #0f766e;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: 1.5px solid #0d9488;
+      border-radius: 12px;
+    }
+
+    .tracker-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+      font-size: 0.84rem;
+    }
+
+    .tracker-table th {
+      background: #fef08a;
+      color: #0f172a;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.74rem;
+      letter-spacing: 0.03em;
+      padding: 10px 8px;
+      border-bottom: 1.5px solid #0d9488;
+      border-right: 1px solid var(--input-border);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .tracker-table th:first-child {
+      text-align: left;
+      padding-left: 12px;
+      min-width: 165px;
+    }
+
+    .tracker-table th:last-child {
+      border-right: none;
+    }
+
+    .tracker-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border-color);
+      border-right: 1px solid var(--border-color);
+      text-align: center;
+      background: var(--card-bg);
+    }
+
+    .tracker-table td:first-child {
+      text-align: left;
+      padding-left: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .tracker-table td:last-child {
+      border-right: none;
+    }
+
+    .tracker-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cell-btn {
+      width: 100%;
+      min-width: 34px;
+      padding: 5px 4px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: var(--surface-bg);
+      color: #94a3b8;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .cell-btn:hover {
+      border-color: var(--input-border);
+    }
+
+    .cell-btn.done {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .cell-btn.retry {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .star-btn {
+      width: 100%;
+      padding: 5px 4px;
+      border: none;
+      border-radius: 6px;
+      background: #fef9c3;
+      color: #ca8a04;
+      font-size: 0.8rem;
+      cursor: pointer;
+      letter-spacing: 1px;
+    }
+
+    .star-btn:hover {
+      background: #fef08a;
+    }
+
+    .tracker-notes {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Zen-style Theme Boost Panel */
+    .tab-icon-btn {
+      padding: 10px 11px;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 1rem;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .tab-icon-btn:hover,
+    .tab-icon-btn.active {
+      background: var(--card-bg);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .boost-panel {
+      display: none;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+      animation: popIn 0.2s ease-out;
+    }
+
+    .boost-panel.visible {
+      display: block;
+    }
+
+    .boost-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .boost-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-strong);
+    }
+
+    .boost-reset {
+      background: transparent;
+      border: 1px solid var(--input-border);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .boost-reset:hover {
+      color: var(--text-strong);
+      border-color: var(--accent);
+    }
+
+    .boost-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+    }
+
+    .boost-group label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+    }
+
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .swatch-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.12);
+    }
+
+    .swatch-btn.active {
+      border-color: var(--text-strong);
+      box-shadow: 0 0 0 2px var(--card-bg) inset;
+    }
+
+    .color-picker-input {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .font-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .font-pill {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--input-border);
+      background: var(--surface-bg);
+      color: var(--text-main);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .font-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .size-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .notify-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sound-select {
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--input-border);
+      background: var(--card-bg);
+      color: var(--text-main);
+      font-size: 0.76rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .sound-test-btn {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--input-border);
+      background: var(--card-bg);
+      color: var(--text-main);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sound-test-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* First-time Welcome Intro Modal */
+    .intro-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .intro-overlay.visible {
+      display: flex;
+    }
+
+    .intro-modal {
+      background: var(--card-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      max-width: 440px;
+      width: 100%;
+      padding: 26px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      animation: popIn 0.25s ease-out;
+    }
+
+    .intro-modal h2 {
+      font-size: 1.35rem;
+      color: var(--text-strong);
+      margin-bottom: 8px;
+    }
+
+    .intro-modal p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .intro-steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .intro-steps li {
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+
+    .intro-steps strong {
+      color: var(--text-strong);
+    }
+
+    .intro-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .intro-dl-btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--input-border);
+      background: var(--surface-bg);
+      color: var(--text-strong);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .intro-start-btn {
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+      .tracker-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="intro-overlay" id="intro-overlay">
+    <div class="intro-modal">
+      <h2>Welcome to Your PC Study &amp; Reminder App</h2>
+      <p>Everything you need to stay on schedule and track every chapter—all saved locally in one lightweight file.</p>
+      <ul class="intro-steps">
+        <li><strong>1. Smart Reminders:</strong> Pick days &amp; times, choose an alert sound, snooze for 5m, or press <kbd>Alt</kbd> + <kbd>Space</kbd> to quick-add.</li>
+        <li><strong>2. Study Tracker + Charts:</strong> Click cells to mark <strong>✓</strong> or <strong>✗</strong>, rate Priority &amp; Difficulty, and add any subject.</li>
+        <li><strong>3. Dark Mode &amp; Boost:</strong> Tap <strong>🌙</strong> for Dark Mode or <strong>🎨</strong> to customize colors and fonts.</li>
+      </ul>
+      <div class="intro-actions">
+        <button type="button" class="intro-start-btn" id="intro-start-btn">Let's Go!</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell">
+    <div class="tab-bar">
+      <button type="button" class="tab-btn active" id="tab-reminders">Reminders</button>
+      <button type="button" class="tab-btn" id="tab-tracker">Study Tracker</button>
+      <button type="button" class="tab-icon-btn" id="theme-mode-btn" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">🌙</button>
+      <button type="button" class="tab-icon-btn" id="boost-toggle-btn" title="Theme &amp; Font Boost" aria-label="Theme &amp; Font Boost">🎨</button>
+      <button type="button" class="tab-icon-btn" id="intro-help-btn" title="Quick Tour" aria-label="Quick Tour">❓</button>
+    </div>
+
+    <div class="boost-panel" id="boost-panel">
+      <div class="boost-header">
+        <span class="boost-title">Theme &amp; Font Boost</span>
+        <button type="button" class="boost-reset" id="boost-reset-btn">Reset</button>
+      </div>
+      <div class="boost-grid">
+        <div class="boost-group">
+          <label>Accent Color</label>
+          <div class="swatch-row" id="swatch-row">
+            <button type="button" class="swatch-btn" data-color="#2563eb" style="background:#2563eb" aria-label="Blue"></button>
+            <button type="button" class="swatch-btn" data-color="#0d9488" style="background:#0d9488" aria-label="Teal"></button>
+            <button type="button" class="swatch-btn" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violet"></button>
+            <button type="button" class="swatch-btn" data-color="#e11d48" style="background:#e11d48" aria-label="Rose"></button>
+            <button type="button" class="swatch-btn" data-color="#d97706" style="background:#d97706" aria-label="Amber"></button>
+            <button type="button" class="swatch-btn" data-color="#16a34a" style="background:#16a34a" aria-label="Emerald"></button>
+            <input type="color" id="custom-color-picker" class="color-picker-input" value="#2563eb" title="Custom color" aria-label="Custom accent color" />
+          </div>
+        </div>
+        <div class="boost-group">
+          <label>Font Style</label>
+          <div class="font-pills" id="font-pills">
+            <button type="button" class="font-pill" data-font="sans">Modern</button>
+            <button type="button" class="font-pill" data-font="serif">Serif</button>
+            <button type="button" class="font-pill" data-font="mono">Mono</button>
+            <button type="button" class="font-pill" data-font="rounded">Rounded</button>
+          </div>
+        </div>
+        <div class="boost-group">
+          <label>Text Size (<span id="font-size-label">16px</span>)</label>
+          <input type="range" id="font-size-slider" class="size-slider" min="13" max="19" value="16" />
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL 1: REMINDERS -->
+    <div class="tab-panel active" id="panel-reminders">
+      <div class="app-card">
+        <div class="header">
+          <h1>My PC Reminders</h1>
+          <div class="header-meta">
+            <span class="clock" id="live-clock">--:--</span>
+            <span class="badge" id="counter">0 left</span>
+          </div>
+        </div>
+
+        <div class="notify-bar">
+          <span id="notify-status">Desktop alerts: Off (in-page banner active)</span>
+          <div class="notify-controls">
+            <select id="sound-select" class="sound-select" aria-label="Alert sound">
+              <option value="chime">Gentle Chime</option>
+              <option value="bell">Crystal Bell</option>
+              <option value="upbeat">Upbeat</option>
+              <option value="pulse">Soft Pulse</option>
+              <option value="mute">Muted</option>
+            </select>
+            <button type="button" class="sound-test-btn" id="sound-test-btn">Test</button>
+            <button type="button" class="notify-btn" id="notify-btn">Enable Alerts</button>
+          </div>
+        </div>
+
+        <div class="alert-banner" id="alert-banner">
+          <span class="alert-text" id="alert-text">Time for your task!</span>
+          <div class="alert-actions">
+            <button type="button" class="snooze-btn" id="snooze-btn">Snooze 5m</button>
+            <button type="button" class="dismiss-btn" id="dismiss-btn">Dismiss</button>
+          </div>
+        </div>
+
+        <form class="reminder-form" id="reminder-form">
+          <div class="input-row">
+            <input
+              type="text"
+              id="reminder-input"
+              placeholder="Task (Alt + Space to quick focus)"
+              autocomplete="off"
+            />
+            <input type="time" id="time-input" class="time-input" required />
+          </div>
+
+          <div class="presets-row">
+            <span class="preset-label">Quick pick:</span>
+            <button type="button" class="preset-btn" id="preset-today">Today</button>
+            <button type="button" class="preset-btn" id="preset-weekdays">Weekdays</button>
+            <button type="button" class="preset-btn" id="preset-everyday">Every day</button>
+          </div>
+
+          <div class="days-row">
+            <div class="day-pills" id="day-pills"></div>
+            <button type="submit" class="add-btn">Add</button>
+          </div>
+          <div class="form-error" id="form-error">Please enter a task and pick at least one day.</div>
+        </form>
+
+        <ul class="reminder-list" id="reminder-list"></ul>
+
+        <div class="shortcut-hint">
+          Tip: Press <kbd>Alt</kbd> + <kbd>Space</kbd> anytime in this window to add a new task.
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL 2: STUDY TRACKER -->
+    <div class="tab-panel" id="panel-tracker">
+      <div class="app-card">
+        <div class="tracker-banner">
+          <div>
+            <div class="tracker-title">STUDY TRACKER</div>
+            <div class="tracker-subtitle">Click cells to cycle: — &rarr; &#10003; &rarr; &#10007;</div>
+          </div>
+          <div class="subject-controls">
+            <select id="subject-select" class="subject-select" aria-label="Select subject"></select>
+            <input type="text" id="subject-add-input" class="subject-add-input" placeholder="New subject..." autocomplete="off" />
+            <button type="button" id="subject-add-btn" class="subject-add-btn">+ Subject</button>
+          </div>
+        </div>
+
+        <div class="tracker-stats">
+          <div class="stat-box">
+            <div class="stat-label">Chapters</div>
+            <div class="stat-value" id="stat-chapters">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Tasks Done (&#10003;)</div>
+            <div class="stat-value" id="stat-progress">0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Needs Review (&#10007;)</div>
+            <div class="stat-value" id="stat-retry">0</div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Progress by Stage</h3>
+            <div class="chart-wrap">
+              <canvas id="stage-chart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3>Chapter Difficulty</h3>
+            <div class="chart-wrap">
+              <canvas id="difficulty-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <form class="chapter-form" id="chapter-form">
+          <input
+            type="text"
+            id="chapter-input"
+            placeholder="Add chapter name (e.g., Integration)"
+            autocomplete="off"
+          />
+          <button type="submit" class="tracker-add-btn">Add Chapter</button>
+        </form>
+
+        <div class="table-scroll">
+          <table class="tracker-table">
+            <thead>
+              <tr>
+                <th>Chapter Name</th>
+                <th>Class</th>
+                <th>Note</th>
+                <th>CQ</th>
+                <th>MCQ</th>
+                <th>Revision</th>
+                <th>Exam</th>
+                <th>Model Test</th>
+                <th>Priority</th>
+                <th>Difficulty</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tracker-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="tracker-notes">
+          <strong>Guide:</strong>
+          1. Mark each task <strong>&#10003;</strong> (done) or <strong>&#10007;</strong> (re-study). &nbsp;|&nbsp;
+          2. Rate Priority &amp; Difficulty: <strong>&#9733;</strong> Easy, <strong>&#9733;&#9733;</strong> Medium, <strong>&#9733;&#9733;&#9733;</strong> Hard. &nbsp;|&nbsp;
+          3. Below 70% on a Model Test? Mark <strong>&#10007;</strong> and review again.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // THEME, DARK/LIGHT MODE & FONT BOOST
+    // =========================================================
+    const THEME_KEY = "pc_theme_boost_v1";
+    const FONT_MAP = {
+      sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      serif: "Georgia, 'Times New Roman', serif",
+      mono: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
+      rounded: "'Nunito', 'Trebuchet MS', 'Segoe UI', sans-serif"
+    };
+    const DEFAULT_THEME = { dark: false, accent: "#2563eb", font: "sans", size: 16 };
+
+    function loadTheme() {
+      try {
+        const raw = localStorage.getItem(THEME_KEY);
+        if (raw) return { ...DEFAULT_THEME, ...JSON.parse(raw) };
+      } catch (e) {}
+      return { ...DEFAULT_THEME };
+    }
+
+    function saveTheme() {
+      try {
+        localStorage.setItem(THEME_KEY, JSON.stringify(currentTheme));
+      } catch (e) {}
+    }
+
+    let currentTheme = loadTheme();
+    const themeModeBtn = document.getElementById("theme-mode-btn");
+    const boostToggleBtn = document.getElementById("boost-toggle-btn");
+    const boostPanel = document.getElementById("boost-panel");
+    const boostResetBtn = document.getElementById("boost-reset-btn");
+    const customColorPicker = document.getElementById("custom-color-picker");
+    const fontSizeSlider = document.getElementById("font-size-slider");
+    const fontSizeLabel = document.getElementById("font-size-label");
+    const swatchBtns = document.querySelectorAll(".swatch-btn");
+    const fontPills = document.querySelectorAll(".font-pill");
+
+    function applyTheme() {
+      document.body.classList.toggle("dark", !!currentTheme.dark);
+      themeModeBtn.textContent = currentTheme.dark ? "☀️" : "🌙";
+
+      const root = document.documentElement;
+      root.style.setProperty("--accent", currentTheme.accent);
+      root.style.setProperty("--accent-soft", currentTheme.accent + "22");
+      root.style.setProperty("--app-font", FONT_MAP[currentTheme.font] || FONT_MAP.sans);
+      root.style.setProperty("--app-font-size", currentTheme.size + "px");
+
+      customColorPicker.value = currentTheme.accent;
+      fontSizeSlider.value = currentTheme.size;
+      fontSizeLabel.textContent = currentTheme.size + "px";
+
+      swatchBtns.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.color === currentTheme.accent);
+      });
+      fontPills.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.font === currentTheme.font);
+      });
+
+      if (typeof renderTrackerCharts === "function" && panelTracker.classList.contains("active")) {
+        renderTrackerCharts();
+      }
+    }
+
+    themeModeBtn.addEventListener("click", () => {
+      currentTheme.dark = !currentTheme.dark;
+      saveTheme();
+      applyTheme();
+    });
+
+    boostToggleBtn.addEventListener("click", () => {
+      const open = boostPanel.classList.toggle("visible");
+      boostToggleBtn.classList.toggle("active", open);
+    });
+
+    swatchBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTheme.accent = btn.dataset.color;
+        saveTheme();
+        applyTheme();
+      });
+    });
+
+    customColorPicker.addEventListener("input", event => {
+      currentTheme.accent = event.target.value;
+      saveTheme();
+      applyTheme();
+    });
+
+    fontPills.forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTheme.font = btn.dataset.font;
+        saveTheme();
+        applyTheme();
+      });
+    });
+
+    fontSizeSlider.addEventListener("input", event => {
+      currentTheme.size = Number(event.target.value);
+      saveTheme();
+      applyTheme();
+    });
+
+    boostResetBtn.addEventListener("click", () => {
+      currentTheme = { ...DEFAULT_THEME };
+      saveTheme();
+      applyTheme();
+    });
+
+    // =========================================================
+    // TAB SWITCHING
+    // =========================================================
+    const appShell = document.getElementById("app-shell");
+    const tabRemindersBtn = document.getElementById("tab-reminders");
+    const tabTrackerBtn = document.getElementById("tab-tracker");
+    const panelReminders = document.getElementById("panel-reminders");
+    const panelTracker = document.getElementById("panel-tracker");
+
+    function switchTab(tabName) {
+      const isTracker = tabName === "tracker";
+      tabRemindersBtn.classList.toggle("active", !isTracker);
+      tabTrackerBtn.classList.toggle("active", isTracker);
+      panelReminders.classList.toggle("active", !isTracker);
+      panelTracker.classList.toggle("active", isTracker);
+      appShell.classList.toggle("wide", isTracker);
+      if (isTracker) {
+        renderTrackerCharts();
+      }
+    }
+
+    tabRemindersBtn.addEventListener("click", () => switchTab("reminders"));
+    tabTrackerBtn.addEventListener("click", () => switchTab("tracker"));
+
+    // =========================================================
+    // PART 1: PC REMINDERS
+    // =========================================================
+    const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const STORAGE_KEY = "pc_reminders_v1";
+
+    function getOffsetTime(offsetMinutes) {
+      const d = new Date(Date.now() + offsetMinutes * 60000);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return hh + ":" + mm;
+    }
+
+    function formatTime12h(hhmm) {
+      const [hStr, mStr] = hhmm.split(":");
+      let h = Number(hStr);
+      const ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      return h + ":" + mStr + " " + ampm;
+    }
+
+    function loadReminders(todayIndex) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        // Fallback to default in-memory list
+      }
+      return [];
+    }
+
+    function saveReminders() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(reminders));
+      } catch (e) {
+        // Ignore if storage is blocked
+      }
+    }
+
+    const todayIndex = new Date().getDay();
+    let selectedDays = new Set([todayIndex]);
+    let reminders = loadReminders(todayIndex);
+    let nextId = reminders.reduce((max, r) => Math.max(max, r.id || 0), 0) + 1;
+    let activeAlertReminderId = null;
+
+    const form = document.getElementById("reminder-form");
+    const input = document.getElementById("reminder-input");
+    const timeInput = document.getElementById("time-input");
+    const dayPillsEl = document.getElementById("day-pills");
+    const formErrorEl = document.getElementById("form-error");
+    const listEl = document.getElementById("reminder-list");
+    const counterEl = document.getElementById("counter");
+    const clockEl = document.getElementById("live-clock");
+    const alertBanner = document.getElementById("alert-banner");
+    const alertText = document.getElementById("alert-text");
+    const snoozeBtn = document.getElementById("snooze-btn");
+    const dismissBtn = document.getElementById("dismiss-btn");
+    const notifyStatusEl = document.getElementById("notify-status");
+    const notifyBtn = document.getElementById("notify-btn");
+    const presetTodayBtn = document.getElementById("preset-today");
+    const presetWeekdaysBtn = document.getElementById("preset-weekdays");
+    const presetEverydayBtn = document.getElementById("preset-everyday");
+
+    timeInput.value = getOffsetTime(1);
+
+    function updateNotificationUI() {
+      if (!("Notification" in window)) {
+        notifyStatusEl.textContent = "Desktop alerts: Not supported here (in-page banner active)";
+        notifyBtn.style.display = "none";
+        return;
+      }
+      if (Notification.permission === "granted") {
+        notifyStatusEl.textContent = "Desktop alerts: On";
+        notifyBtn.textContent = "Enabled";
+        notifyBtn.classList.add("enabled");
+      } else if (Notification.permission === "denied") {
+        notifyStatusEl.textContent = "Desktop alerts: Blocked in browser (in-page banner active)";
+        notifyBtn.style.display = "none";
+      } else {
+        notifyStatusEl.textContent = "Desktop alerts: Off (in-page banner active)";
+        notifyBtn.textContent = "Enable Alerts";
+        notifyBtn.classList.remove("enabled");
+      }
+    }
+
+    function renderDayPills() {
+      dayPillsEl.innerHTML = "";
+      DAY_NAMES.forEach((name, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "day-pill" + (selectedDays.has(index) ? " selected" : "");
+        btn.textContent = name;
+        btn.addEventListener("click", () => {
+          if (selectedDays.has(index)) {
+            selectedDays.delete(index);
+          } else {
+            selectedDays.add(index);
+          }
+          renderDayPills();
+        });
+        dayPillsEl.appendChild(btn);
+      });
+    }
+
+    function render() {
+      listEl.innerHTML = "";
+
+      const remaining = reminders.filter(r => !r.done).length;
+      counterEl.textContent = remaining + " left";
+
+      if (reminders.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty-state";
+        empty.textContent = "No reminders yet. Add a task, pick days, and set a time above.";
+        listEl.appendChild(empty);
+        return;
+      }
+
+      reminders.forEach(reminder => {
+        const li = document.createElement("li");
+        li.className = "reminder-item" + (reminder.done ? " done" : "");
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = reminder.done;
+        checkbox.addEventListener("change", () => toggleReminder(reminder.id));
+
+        const info = document.createElement("div");
+        info.className = "reminder-info";
+
+        const span = document.createElement("span");
+        span.className = "reminder-text";
+        span.textContent = reminder.text;
+
+        const dayLabels = reminder.days.length === 7
+          ? "Every day"
+          : reminder.days.map(d => DAY_NAMES[d]).join(", ");
+
+        const snoozeNote = reminder.snoozeUntil
+          ? " (snoozed to " + formatTime12h(reminder.snoozeUntil) + ")"
+          : "";
+
+        const schedule = document.createElement("span");
+        schedule.className = "reminder-schedule";
+        schedule.textContent = dayLabels + " • " + formatTime12h(reminder.time) + snoozeNote;
+
+        info.appendChild(span);
+        info.appendChild(schedule);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "delete-btn";
+        delBtn.type = "button";
+        delBtn.textContent = "×";
+        delBtn.setAttribute("aria-label", "Delete reminder");
+        delBtn.addEventListener("click", () => deleteReminder(reminder.id));
+
+        li.appendChild(checkbox);
+        li.appendChild(info);
+        li.appendChild(delBtn);
+        listEl.appendChild(li);
+      });
+    }
+
+    function addReminder(text, days, time) {
+      reminders.unshift({
+        id: nextId++,
+        text: text.trim(),
+        days: Array.from(days).sort((a, b) => a - b),
+        time: time,
+        done: false,
+        lastFiredKey: "",
+        snoozeUntil: ""
+      });
+      saveReminders();
+      render();
+    }
+
+    function toggleReminder(id) {
+      reminders = reminders.map(r =>
+        r.id === id ? { ...r, done: !r.done, snoozeUntil: "" } : r
+      );
+      saveReminders();
+      render();
+    }
+
+    function deleteReminder(id) {
+      reminders = reminders.filter(r => r.id !== id);
+      if (activeAlertReminderId === id) {
+        alertBanner.classList.remove("visible");
+        activeAlertReminderId = null;
+      }
+      saveReminders();
+      render();
+    }
+
+    const SOUND_KEY = "pc_alert_sound_v1";
+    const soundSelect = document.getElementById("sound-select");
+    const soundTestBtn = document.getElementById("sound-test-btn");
+
+    function loadSound() {
+      try {
+        return localStorage.getItem(SOUND_KEY) || "chime";
+      } catch (e) {
+        return "chime";
+      }
+    }
+
+    let currentSound = loadSound();
+    soundSelect.value = currentSound;
+
+    soundSelect.addEventListener("change", () => {
+      currentSound = soundSelect.value;
+      try { localStorage.setItem(SOUND_KEY, currentSound); } catch (e) {}
+    });
+
+    function playTone(ctx, freq, startOffset, duration, type, vol) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+      gain.gain.setValueAtTime(vol || 0.15, ctx.currentTime + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + startOffset);
+      osc.stop(ctx.currentTime + startOffset + duration);
+    }
+
+    function playChime() {
+      if (currentSound === "mute") return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        if (currentSound === "bell") {
+          playTone(ctx, 1046.5, 0, 0.65, "triangle", 0.18);
+          playTone(ctx, 1568.0, 0.05, 0.55, "sine", 0.08);
+        } else if (currentSound === "upbeat") {
+          playTone(ctx, 523.25, 0, 0.16, "sine", 0.14);
+          playTone(ctx, 659.25, 0.14, 0.16, "sine", 0.14);
+          playTone(ctx, 783.99, 0.28, 0.35, "sine", 0.16);
+        } else if (currentSound === "pulse") {
+          playTone(ctx, 440, 0, 0.2, "sine", 0.14);
+          playTone(ctx, 440, 0.26, 0.25, "sine", 0.14);
+        } else {
+          playTone(ctx, 660, 0, 0.18, "sine", 0.15);
+          playTone(ctx, 880, 0.16, 0.38, "sine", 0.15);
+        }
+      } catch (e) {
+        // Ignore if audio is blocked
+      }
+    }
+
+    soundTestBtn.addEventListener("click", () => {
+      playChime();
+    });
+
+    function sendDesktopNotification(taskText) {
+      try {
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("PC Reminder", { body: "Time to: " + taskText });
+        }
+      } catch (e) {
+        // In-page banner still handles alert
+      }
+    }
+
+    function triggerAlert(reminder) {
+      activeAlertReminderId = reminder.id;
+      alertText.textContent = "Time to: " + reminder.text;
+      alertBanner.classList.add("visible");
+      playChime();
+      sendDesktopNotification(reminder.text);
+    }
+
+    function checkReminders() {
+      const now = new Date();
+      const dayIdx = now.getDay();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const currentHHMM = hh + ":" + mm;
+      const minuteKey = now.toDateString() + " " + currentHHMM;
+
+      clockEl.textContent = DAY_NAMES[dayIdx] + " " + formatTime12h(currentHHMM);
+
+      let updated = false;
+      reminders.forEach(reminder => {
+        if (reminder.done) return;
+
+        const matchesSchedule =
+          reminder.days.includes(dayIdx) && reminder.time === currentHHMM;
+        const matchesSnooze =
+          reminder.snoozeUntil && reminder.snoozeUntil === currentHHMM;
+
+        if ((matchesSchedule || matchesSnooze) && reminder.lastFiredKey !== minuteKey) {
+          reminder.lastFiredKey = minuteKey;
+          if (matchesSnooze) reminder.snoozeUntil = "";
+          updated = true;
+          triggerAlert(reminder);
+        }
+      });
+
+      if (updated) {
+        saveReminders();
+        render();
+      }
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const cleanText = input.value.trim();
+      if (!cleanText || selectedDays.size === 0 || !timeInput.value) {
+        formErrorEl.classList.add("visible");
+        return;
+      }
+      formErrorEl.classList.remove("visible");
+      addReminder(cleanText, selectedDays, timeInput.value);
+      input.value = "";
+      input.focus();
+    });
+
+    presetTodayBtn.addEventListener("click", () => {
+      selectedDays = new Set([new Date().getDay()]);
+      renderDayPills();
+    });
+
+    presetWeekdaysBtn.addEventListener("click", () => {
+      selectedDays = new Set([1, 2, 3, 4, 5]);
+      renderDayPills();
+    });
+
+    presetEverydayBtn.addEventListener("click", () => {
+      selectedDays = new Set([0, 1, 2, 3, 4, 5, 6]);
+      renderDayPills();
+    });
+
+    snoozeBtn.addEventListener("click", () => {
+      if (activeAlertReminderId !== null) {
+        const snoozeTime = getOffsetTime(5);
+        reminders = reminders.map(r =>
+          r.id === activeAlertReminderId ? { ...r, snoozeUntil: snoozeTime } : r
+        );
+        saveReminders();
+        render();
+      }
+      alertBanner.classList.remove("visible");
+      activeAlertReminderId = null;
+    });
+
+    dismissBtn.addEventListener("click", () => {
+      alertBanner.classList.remove("visible");
+      activeAlertReminderId = null;
+    });
+
+    notifyBtn.addEventListener("click", async () => {
+      playChime();
+      if (!("Notification" in window)) {
+        notifyStatusEl.textContent = "In-page banner & chime active (browser popups unsupported here)";
+        return;
+      }
+      try {
+        const result = await Notification.requestPermission();
+        updateNotificationUI();
+        if (result === "granted") {
+          sendDesktopNotification("Desktop alerts are now enabled!");
+        } else {
+          notifyStatusEl.textContent = "Preview blocks OS popups — in-page banner & chime are active!";
+        }
+      } catch (e) {
+        notifyStatusEl.textContent = "Preview blocks OS popups — in-page banner & chime are active!";
+      }
+    });
+
+    // Alt + Space shortcut to jump straight to adding a task
+    document.addEventListener("keydown", event => {
+      if (event.altKey && event.code === "Space") {
+        event.preventDefault();
+        switchTab("reminders");
+        input.focus();
+        input.select();
+      }
+    });
+
+    updateNotificationUI();
+    renderDayPills();
+    render();
+    checkReminders();
+    setInterval(checkReminders, 1000);
+
+    // =========================================================
+    // PART 2: STUDY TRACKER & CHARTS
+    // =========================================================
+    const TRACKER_KEY = "pc_study_tracker_v1";
+    const STAGES = ["class", "note", "cq", "mcq", "revision", "exam", "modelTest"];
+    const STAGE_LABELS = ["Class", "Note", "CQ", "MCQ", "Revision", "Exam", "Model Test"];
+
+    const DEFAULT_TRACKER_DATA = {
+      "Math (গণিত)": [
+        { id: 1, name: "Matrices & Determinants", class: "done", note: "done", cq: "done", mcq: "done", revision: "done", exam: "done", modelTest: "done", priority: 2, difficulty: 1 },
+        { id: 2, name: "Trigonometry", class: "done", note: "done", cq: "done", mcq: "retry", revision: "none", exam: "none", modelTest: "none", priority: 3, difficulty: 2 },
+        { id: 3, name: "Differentiation", class: "done", note: "done", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 3, difficulty: 3 },
+        { id: 4, name: "Integration", class: "done", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 3, difficulty: 3 }
+      ],
+      "Higher Math (উচ্চতর গণিত)": [
+        { id: 1, name: "Complex Numbers", class: "done", note: "done", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 },
+        { id: 2, name: "Conics", class: "none", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 3, difficulty: 3 }
+      ],
+      "Physics (পদার্থবিজ্ঞান)": [
+        { id: 1, name: "Vectors", class: "done", note: "done", cq: "done", mcq: "done", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 1 },
+        { id: 2, name: "Newtonian Mechanics", class: "done", note: "done", cq: "retry", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 3, difficulty: 3 }
+      ],
+      "Chemistry (রসায়ন)": [
+        { id: 1, name: "Quantitative Chemistry", class: "done", note: "done", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 },
+        { id: 2, name: "Organic Chemistry", class: "none", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 3, difficulty: 3 }
+      ],
+      "Biology (জীববিজ্ঞান)": [
+        { id: 1, name: "Cell Structure", class: "done", note: "done", cq: "done", mcq: "done", revision: "done", exam: "none", modelTest: "none", priority: 1, difficulty: 1 },
+        { id: 2, name: "Human Physiology", class: "none", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 }
+      ],
+      "ICT (তথ্য ও যোগাযোগ প্রযুক্তি)": [
+        { id: 1, name: "Number System & Digital Devices", class: "done", note: "done", cq: "done", mcq: "done", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 },
+        { id: 2, name: "HTML & Web Design", class: "done", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 1 }
+      ],
+      "Bangla (বাংলা)": [
+        { id: 1, name: "গদ্য ও পদ্য (Prose & Poetry)", class: "done", note: "done", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 1 }
+      ],
+      "English (ইংরেজি)": [
+        { id: 1, name: "Grammar & Composition", class: "done", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 }
+      ],
+      "BGS / Social Science": [
+        { id: 1, name: "History & Civics", class: "none", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 1, difficulty: 1 }
+      ],
+      "Accounting (হিসাববিজ্ঞান)": [
+        { id: 1, name: "Financial Statements", class: "none", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 }
+      ],
+      "Economics (অর্থনীতি)": [
+        { id: 1, name: "Supply & Demand", class: "none", note: "none", cq: "none", mcq: "none", revision: "none", exam: "none", modelTest: "none", priority: 2, difficulty: 2 }
+      ]
+    };
+
+    function loadTrackerData() {
+      const base = JSON.parse(JSON.stringify(DEFAULT_TRACKER_DATA));
+      try {
+        const raw = localStorage.getItem(TRACKER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            // Merge new default subjects without overwriting user's saved ones
+            Object.keys(base).forEach(subj => {
+              if (!parsed[subj]) parsed[subj] = base[subj];
+            });
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // Fallback to default
+      }
+      return base;
+    }
+
+    function saveTrackerData() {
+      try {
+        localStorage.setItem(TRACKER_KEY, JSON.stringify(trackerData));
+      } catch (e) {
+        // Ignore if storage is blocked
+      }
+    }
+
+    let trackerData = loadTrackerData();
+    let currentSubject = Object.keys(trackerData)[0] || "Math (গণিত)";
+
+    const subjectSelect = document.getElementById("subject-select");
+    const subjectAddInput = document.getElementById("subject-add-input");
+    const subjectAddBtn = document.getElementById("subject-add-btn");
+
+    function renderSubjectOptions() {
+      subjectSelect.innerHTML = "";
+      Object.keys(trackerData).forEach(subj => {
+        const opt = document.createElement("option");
+        opt.value = subj;
+        opt.textContent = subj;
+        if (subj === currentSubject) opt.selected = true;
+        subjectSelect.appendChild(opt);
+      });
+    }
+    const chapterForm = document.getElementById("chapter-form");
+    const chapterInput = document.getElementById("chapter-input");
+    const trackerTbody = document.getElementById("tracker-tbody");
+    const statChaptersEl = document.getElementById("stat-chapters");
+    const statProgressEl = document.getElementById("stat-progress");
+    const statRetryEl = document.getElementById("stat-retry");
+
+    let stageChartInstance = null;
+    let difficultyChartInstance = null;
+
+    function cycleStatus(current) {
+      if (current === "none") return "done";
+      if (current === "done") return "retry";
+      return "none";
+    }
+
+    function statusSymbol(status) {
+      if (status === "done") return "✓";
+      if (status === "retry") return "✗";
+      return "—";
+    }
+
+    function renderTracker() {
+      const chapters = trackerData[currentSubject] || [];
+      trackerTbody.innerHTML = "";
+
+      let totalCells = chapters.length * STAGES.length;
+      let doneCells = 0;
+      let retryCells = 0;
+
+      chapters.forEach(ch => {
+        STAGES.forEach(stage => {
+          if (ch[stage] === "done") doneCells++;
+          if (ch[stage] === "retry") retryCells++;
+        });
+      });
+
+      statChaptersEl.textContent = chapters.length;
+      statProgressEl.textContent = totalCells > 0
+        ? Math.round((doneCells / totalCells) * 100) + "%"
+        : "0%";
+      statRetryEl.textContent = retryCells;
+
+      if (chapters.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 11;
+        td.style.textAlign = "center";
+        td.style.padding = "20px";
+        td.style.color = "#64748b";
+        td.textContent = "No chapters yet. Add your first chapter above!";
+        tr.appendChild(td);
+        trackerTbody.appendChild(tr);
+      } else {
+        chapters.forEach(ch => {
+          const tr = document.createElement("tr");
+
+          const nameTd = document.createElement("td");
+          nameTd.textContent = ch.name;
+          tr.appendChild(nameTd);
+
+          STAGES.forEach(stage => {
+            const td = document.createElement("td");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "cell-btn " + (ch[stage] !== "none" ? ch[stage] : "");
+            btn.textContent = statusSymbol(ch[stage]);
+            btn.addEventListener("click", () => {
+              ch[stage] = cycleStatus(ch[stage]);
+              saveTrackerData();
+              renderTracker();
+            });
+            td.appendChild(btn);
+            tr.appendChild(td);
+          });
+
+          // Priority (1–3 stars)
+          const prioTd = document.createElement("td");
+          const prioBtn = document.createElement("button");
+          prioBtn.type = "button";
+          prioBtn.className = "star-btn";
+          prioBtn.textContent = "★".repeat(ch.priority || 1);
+          prioBtn.addEventListener("click", () => {
+            ch.priority = (ch.priority % 3) + 1;
+            saveTrackerData();
+            renderTracker();
+          });
+          prioTd.appendChild(prioBtn);
+          tr.appendChild(prioTd);
+
+          // Difficulty (1–3 stars)
+          const diffTd = document.createElement("td");
+          const diffBtn = document.createElement("button");
+          diffBtn.type = "button";
+          diffBtn.className = "star-btn";
+          diffBtn.textContent = "★".repeat(ch.difficulty || 1);
+          diffBtn.addEventListener("click", () => {
+            ch.difficulty = (ch.difficulty % 3) + 1;
+            saveTrackerData();
+            renderTracker();
+          });
+          diffTd.appendChild(diffBtn);
+          tr.appendChild(diffTd);
+
+          // Delete chapter
+          const delTd = document.createElement("td");
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-btn";
+          delBtn.textContent = "×";
+          delBtn.setAttribute("aria-label", "Delete chapter");
+          delBtn.addEventListener("click", () => {
+            trackerData[currentSubject] = chapters.filter(item => item.id !== ch.id);
+            saveTrackerData();
+            renderTracker();
+          });
+          delTd.appendChild(delBtn);
+          tr.appendChild(delTd);
+
+          trackerTbody.appendChild(tr);
+        });
+      }
+
+      if (panelTracker.classList.contains("active")) {
+        renderTrackerCharts();
+      }
+    }
+
+    function renderTrackerCharts() {
+      if (typeof Chart === "undefined") return;
+      const chapters = trackerData[currentSubject] || [];
+
+      const stageDoneCounts = STAGES.map(stage =>
+        chapters.filter(ch => ch[stage] === "done").length
+      );
+      const stageRetryCounts = STAGES.map(stage =>
+        chapters.filter(ch => ch[stage] === "retry").length
+      );
+
+      const stageCanvas = document.getElementById("stage-chart");
+      if (stageChartInstance) stageChartInstance.destroy();
+      stageChartInstance = new Chart(stageCanvas, {
+        type: "bar",
+        data: {
+          labels: STAGE_LABELS,
+          datasets: [
+            {
+              label: "Done (✓)",
+              data: stageDoneCounts,
+              backgroundColor: currentTheme.accent || "#0d9488",
+              borderRadius: 6
+            },
+            {
+              label: "Needs Review (✗)",
+              data: stageRetryCounts,
+              backgroundColor: "#ef4444",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              ticks: { color: currentTheme.dark ? "#cbd5e1" : "#475569" },
+              grid: { color: currentTheme.dark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.06)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0, color: currentTheme.dark ? "#cbd5e1" : "#475569" },
+              grid: { color: currentTheme.dark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.06)" }
+            }
+          },
+          plugins: {
+            legend: { position: "bottom", labels: { color: currentTheme.dark ? "#e2e8f0" : "#334155" } }
+          }
+        }
+      });
+
+      const easyCount = chapters.filter(ch => (ch.difficulty || 1) === 1).length;
+      const medCount = chapters.filter(ch => ch.difficulty === 2).length;
+      const hardCount = chapters.filter(ch => ch.difficulty === 3).length;
+
+      const diffCanvas = document.getElementById("difficulty-chart");
+      if (difficultyChartInstance) difficultyChartInstance.destroy();
+      difficultyChartInstance = new Chart(diffCanvas, {
+        type: "doughnut",
+        data: {
+          labels: ["★ Easy", "★★ Medium", "★★★ Hard"],
+          datasets: [
+            {
+              data: [easyCount, medCount, hardCount],
+              backgroundColor: ["#22c55e", "#f59e0b", "#ef4444"],
+              borderWidth: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { color: currentTheme.dark ? "#e2e8f0" : "#334155" } }
+          }
+        }
+      });
+    }
+
+    subjectSelect.addEventListener("change", () => {
+      currentSubject = subjectSelect.value;
+      if (!trackerData[currentSubject]) trackerData[currentSubject] = [];
+      renderTracker();
+    });
+
+    chapterForm.addEventListener("submit", event => {
+      event.preventDefault();
+      const name = chapterInput.value.trim();
+      if (!name) return;
+      if (!trackerData[currentSubject]) trackerData[currentSubject] = [];
+      const chapters = trackerData[currentSubject];
+      const nextChapterId = chapters.reduce((max, c) => Math.max(max, c.id || 0), 0) + 1;
+      chapters.push({
+        id: nextChapterId,
+        name: name,
+        class: "none",
+        note: "none",
+        cq: "none",
+        mcq: "none",
+        revision: "none",
+        exam: "none",
+        modelTest: "none",
+        priority: 2,
+        difficulty: 2
+      });
+      saveTrackerData();
+      chapterInput.value = "";
+      chapterInput.focus();
+      renderTracker();
+    });
+
+    subjectAddBtn.addEventListener("click", () => {
+      const newSubj = subjectAddInput.value.trim();
+      if (!newSubj) {
+        subjectAddInput.focus();
+        return;
+      }
+      if (!trackerData[newSubj]) {
+        trackerData[newSubj] = [];
+        saveTrackerData();
+      }
+      currentSubject = newSubj;
+      subjectAddInput.value = "";
+      renderSubjectOptions();
+      renderTracker();
+    });
+
+    subjectAddInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        subjectAddBtn.click();
+      }
+    });
+
+    // =========================================================
+    // FIRST-TIME INTRO & ONE-CLICK DOWNLOAD
+    // =========================================================
+    const INTRO_KEY = "pc_intro_seen_v1";
+    const introOverlay = document.getElementById("intro-overlay");
+    const introStartBtn = document.getElementById("intro-start-btn");
+    const introHelpBtn = document.getElementById("intro-help-btn");
+
+    function showIntro() {
+      introOverlay.classList.add("visible");
+    }
+
+    function hideIntro() {
+      introOverlay.classList.remove("visible");
+      try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) {}
+    }
+
+    introStartBtn.addEventListener("click", hideIntro);
+    introHelpBtn.addEventListener("click", showIntro);
+
+    try {
+      if (!localStorage.getItem(INTRO_KEY)) {
+        showIntro();
+      }
+    } catch (e) {
+      showIntro();
+    }
+
+    renderSubjectOptions();
+    renderTracker();
+    applyTheme();
+  </script>
+</body>
+</html>

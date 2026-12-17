@@ -1,0 +1,25 @@
+{
+  "name": "study-pulse-reminder",
+  "version": "1.0.0",
+  "description": "Lightweight PC Reminders and Study Tracker",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.studypulse.reminder",
+    "productName": "StudyPulse",
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
