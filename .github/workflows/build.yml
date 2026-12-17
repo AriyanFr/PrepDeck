@@ -30,7 +30,16 @@ jobs:
           if (Test-Path build.rs) { Move-Item build.rs src-tauri/build.rs -Force }
           if (Test-Path lib.rs) { Move-Item lib.rs src-tauri/src/lib.rs -Force }
           if (Test-Path main.rs) { Move-Item main.rs src-tauri/src/main.rs -Force }
-          python -c "import struct, zlib
+          if (Test-Path logo.png) {
+            python -m pip install -q pillow
+            python -c "from PIL import Image
+          img = Image.open('logo.png').convert('RGBA')
+          img.resize((32,32), Image.Resampling.LANCZOS).save('src-tauri/icons/32x32.png')
+          img.resize((128,128), Image.Resampling.LANCZOS).save('src-tauri/icons/128x128.png')
+          img.resize((256,256), Image.Resampling.LANCZOS).save('src-tauri/icons/128x128@2x.png')
+          img.save('src-tauri/icons/icon.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          } else {
+            python -c "import struct, zlib
           def png(w,h,c=(37,99,235,255)):
               ch=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
               r=b''.join(b'\x00'+bytes(c)*w for _ in range(h))
@@ -40,6 +49,7 @@ jobs:
           open('src-tauri/icons/128x128.png','wb').write(png(128,128))
           open('src-tauri/icons/128x128@2x.png','wb').write(png(256,256))
           open('src-tauri/icons/icon.ico','wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',32,32,0,0,1,32,len(p32),22)+p32)"
+          }
 
       - name: Install dependencies
         run: npm install
