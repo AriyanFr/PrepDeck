@@ -1,25 +1,11 @@
 {
-  "name": "PrepDeck-reminder",
+  "name": "prepdeck",
   "version": "1.0.0",
-  "description": "Lightweight PC Reminders and Study Tracker",
-  "main": "main.js",
+  "private": true,
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win nsis"
+    "tauri": "tauri"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
-  },
-  "build": {
-    "appId": "com.prepdeck.reminder",
-    "productName": "PrepDeck",
-    "win": {
-      "target": "nsis"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-    }
+    "@tauri-apps/cli": "^2"
   }
 }
